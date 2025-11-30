@@ -17,20 +17,41 @@ class AuthController extends Controller
          * ==========1===========
          * Validasi data registrasi yang masuk
          */
+        $validator = Validator::make($request->all(), [
+            'name'     => 'required|string',
+            'email'    => 'required|email|unique:users,email',
+            'password' => 'required|min:6'
+        ]);
 
-
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Register failed',
+                'errors' => $validator->errors()
+            ], 422);
+        }
         /**
          * =========2===========
          * Buat user baru dan generate token API, atur masa berlaku token 1 jam
          */
-
-
-
+         $user = User::create([
+            'name'     => $request->name,
+            'email'    => $request->email,
+            'password' => Hash::make($request->password)
+        ]);
+        $token = $user->createToken('api_token', expiresAt: now()->addHour())->plainTextToken;
         /**
          * =========3===========
          * Kembalikan response sukses dengan data $user dan $token
          */
-
+        return response()->json([
+            'status' => true,
+            'message' => 'Register Success',
+            'data' => [
+                'user'  => $user,
+                'token' => $token
+            ]
+        ], 201);
     }
 
 
@@ -40,18 +61,44 @@ class AuthController extends Controller
          * =========4===========
          * Validasi data login yang masuk
          */
+        $validator = Validator::make($request->all(), [
+            'email'    => 'required|email',
+            'password' => 'required'
+        ]);
 
+        if ($validator->fails()) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Login failed',
+                'errors' => $validator->errors()
+            ], 422);
+        }
+
+        if (!Auth::attempt($request->only('email', 'password'))) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Unauthorized'
+            ], 401);
+        }
         /**
          * =========5===========
          * Generate token API untuk user yang terautentikasi
          * Atur token agar expired dalam 1 jam
          */
-
+        $user = Auth::user();
+        $token = $user->createToken('api_token', expiresAt: now()->addHour())->plainTextToken;
         /**
          * =========6===========
          * Kembalikan response sukses dengan data $user dan $token
          */
-
+        return response()->json([
+            'status' => true,
+            'message' => 'Login Success',
+            'data' => [
+                'user'  => $user,
+                'token' => $token
+            ]
+        ], 200);
     }
 
     public function logout(Request $request)
@@ -60,12 +107,15 @@ class AuthController extends Controller
          * =========7===========
          * Invalidate token yang digunakan untuk autentikasi request saat ini
          */
-
+        $request->user()->currentAccessToken()->delete();
 
         /**
          * =========8===========
          * Kembalikan response sukses
          */
-
+        return response()->json([
+            'status' => true,
+            'message' => 'Logout Success'
+        ], 200);
     }
 }
