@@ -17,20 +17,40 @@ class AuthController extends Controller
          * ==========1===========
          * Validasi data registrasi yang masuk
          */
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|max:255',
+            'email' => 'required|string|email|unique:users|max:255',
+            'password' => 'required|string|min:8'
+        ]);
 
+        if ($validator->fails()) {
+            return response()->json(['message' => 'Validation failed', 'errors' => $validator->errors()], 422);
+        }
 
         /**
          * =========2===========
          * Buat user baru dan generate token API, atur masa berlaku token 1 jam
          */
 
+         $user = User::create([
+            'name' => $request->name,
+            'email' => $request->email,
+            'password' => Hash::make($request->password)
+        ]);
 
+         $token = $user->createToken('auth_token')->plainTextToken;
 
         /**
          * =========3===========
          * Kembalikan response sukses dengan data $user dan $token
          */
-
+        return response()->json([
+            'message' => 'Registration successful',
+            'data' => [
+                'user' => $user,
+                'token' => $token
+            ]
+        ], 201);
     }
 
 
@@ -40,18 +60,29 @@ class AuthController extends Controller
          * =========4===========
          * Validasi data login yang masuk
          */
-
+        if (!Auth::attempt($request->only('email', 'password'))) {
+            return response()->json(['message' => 'Invalid login credentials'], 401);
+        }
         /**
          * =========5===========
          * Generate token API untuk user yang terautentikasi
          * Atur token agar expired dalam 1 jam
          */
+        $user = User::where('email', $request->email)->firstOrFail();
+        $token = $user->createToken('auth_token')->plainTextToken;
 
+       
         /**
          * =========6===========
          * Kembalikan response sukses dengan data $user dan $token
          */
-
+         return response()->json([
+            'message' => 'Login successful',
+            'data' => [
+                'user' => $user,
+                'token' => $token
+            ]
+        ], 200);
     }
 
     public function logout(Request $request)
@@ -61,11 +92,12 @@ class AuthController extends Controller
          * Invalidate token yang digunakan untuk autentikasi request saat ini
          */
 
-
+        $request->user()->currentAccessToken()->delete();
+       
         /**
          * =========8===========
          * Kembalikan response sukses
          */
-
+         return response()->json(['message' => 'Successfully logged out'], 200);
     }
 }
