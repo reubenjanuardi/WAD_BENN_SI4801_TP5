@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Validator;
 use App\Models\Book;
 use App\Http\Resources\BookResource;
 
+
 class BooksController extends Controller
 {
     /**
@@ -16,6 +17,8 @@ class BooksController extends Controller
      */
     public function index()
     {
+        $books = Book::all();
+        return BookResource::collection($books);
     }
 
     /**
@@ -24,7 +27,26 @@ class BooksController extends Controller
      */
     public function store(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'title' => ['required', 'string', 'max:255'],
+            'author' => ['required', 'string', 'max:255'],
+            'published_year' => ['required', 'integer', 'between:0,9999'],
+            'is_available' => ['sometimes', 'boolean'],
+        ]);
 
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validation failed',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $data = $validator->validated();
+        $book = Book::create($data);
+
+        return (new BookResource($book))
+            ->response()
+            ->setStatusCode(201);
     }
 
     /**
@@ -33,7 +55,8 @@ class BooksController extends Controller
      */
     public function show(string $id)
     {
-
+        $book = Book::findOrFail($id);
+        return new BookResource($book);
     }
 
     /**
@@ -42,7 +65,24 @@ class BooksController extends Controller
      */
     public function update(Request $request, string $id)
     {
+        $validator = Validator::make($request->all(), [
+            'title' => ['sometimes', 'string', 'max:255'],
+            'author' => ['sometimes', 'string', 'max:255'],
+            'published_year' => ['sometimes', 'integer', 'between:0,9999'],
+            'is_available' => ['sometimes', 'boolean'],
+        ]);
 
+        if ($validator->fails()) {
+            return response()->json([
+                'message' => 'Validation failed',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $book = Book::findOrFail($id);
+        $book->update($validator->validated());
+
+        return new BookResource($book);
     }
 
     /**
@@ -51,6 +91,12 @@ class BooksController extends Controller
      */
     public function destroy(string $id)
     {
+        $book = Book::findOrFail($id);
+        $book->delete();
+
+        return response()->json([
+            'message' => 'Book deleted successfully',
+        ], 200);
     }
 
     /**
@@ -59,6 +105,10 @@ class BooksController extends Controller
      */
     public function borrowReturn(string $id)
     {
+        $book = Book::findOrFail($id);
+        $book->is_available = !$book->is_available;
+        $book->save();
 
+        return new BookResource($book);
     }
 }
